@@ -1,0 +1,5 @@
+{
+  "name": "Proxmox Monitor (PVE + PBS)",
+  "render_readme": true,
+  "homeassistant": "2025.2.0"
+}

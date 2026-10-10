@@ -1,0 +1,248 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Proxmox Monitor",
+        "description": "What do you want to monitor?",
+        "menu_options": {
+          "pve": "Proxmox VE (node or cluster)",
+          "pbs": "Proxmox Backup Server"
+        }
+      },
+      "pve": {
+        "title": "Proxmox VE",
+        "description": "Connect with a read-only API token. Grant the token the PVEAuditor role on `/` (add Sys.Modify on `/nodes` only if you want APT update counts).",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "token_id": "API token ID",
+          "token_secret": "API token secret",
+          "verify_ssl": "Verify TLS certificate"
+        },
+        "data_description": {
+          "host": "IP address or hostname (no https://).",
+          "token_id": "Full token ID, e.g. hass@pve!homeassistant",
+          "token_secret": "The UUID shown once when the token was created.",
+          "verify_ssl": "Leave off for the default self-signed certificate."
+        }
+      },
+      "pbs": {
+        "title": "Proxmox Backup Server",
+        "description": "Connect with a read-only API token. Grant the token the Audit role on `/`.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "token_id": "API token ID",
+          "token_secret": "API token secret",
+          "verify_ssl": "Verify TLS certificate"
+        },
+        "data_description": {
+          "host": "IP address or hostname (no https://).",
+          "token_id": "Full token ID, e.g. hass@pve!homeassistant",
+          "token_secret": "The UUID shown once when the token was created.",
+          "verify_ssl": "Leave off for the default self-signed certificate."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate {host}",
+        "description": "The API token was rejected. Enter a new token ID and secret.",
+        "data": {
+          "token_id": "API token ID",
+          "token_secret": "API token secret"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect. Check host, port and TLS setting.",
+      "invalid_auth": "The token ID or secret was rejected.",
+      "missing_permission": "The token is valid but cannot read the basic endpoints. Check the role/ACL assigned to the token itself (privilege separation).",
+      "invalid_token_id": "Token ID must look like user@realm!tokenname",
+      "unknown": "Unexpected error, see the log."
+    },
+    "abort": {
+      "already_configured": "This server is already configured.",
+      "reauth_successful": "Re-authentication successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Polling and thresholds",
+        "data": {
+          "scan_interval": "Metrics interval",
+          "slow_interval": "Backups / updates / guest-agent interval",
+          "backup_stale_hours": "Flag a guest when its last good backup is older than",
+          "backup_lookback_days": "Backup history to scan",
+          "flag_unscheduled": "Flag guests that are not in any backup job",
+          "guest_pressure": "Poll per-guest pressure (IO/CPU/memory PSI, PVE 9+)",
+          "error_window_hours": "Count failed tasks within the last",
+          "usage_warn_percent": "Flag a datastore as a problem above"
+        },
+        "data_description": {
+          "slow_interval": "Task logs, APT update lists, guest-agent filesystem info and PBS snapshot lists change slowly; polling them every few minutes is plenty.",
+          "backup_lookback_days": "Must be longer than your backup schedule (e.g. 8 for weekly backups).",
+          "guest_pressure": "One extra request per running guest each cycle."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cpu_usage": {
+        "name": "CPU usage"
+      },
+      "io_wait": {
+        "name": "IO wait"
+      },
+      "load_1m": {
+        "name": "Load (1 min)"
+      },
+      "memory_usage": {
+        "name": "Memory usage"
+      },
+      "memory_used": {
+        "name": "Memory used"
+      },
+      "swap_usage": {
+        "name": "Swap usage"
+      },
+      "root_disk_usage": {
+        "name": "Root disk usage"
+      },
+      "last_boot": {
+        "name": "Last boot"
+      },
+      "updates": {
+        "name": "Pending updates"
+      },
+      "pve_version": {
+        "name": "PVE version"
+      },
+      "pbs_version": {
+        "name": "PBS version"
+      },
+      "nodes_online": {
+        "name": "Nodes online"
+      },
+      "guests_running": {
+        "name": "Guests running"
+      },
+      "backup_failures": {
+        "name": "Failed backups"
+      },
+      "backup_problems": {
+        "name": "Guests with backup problems"
+      },
+      "updates_total": {
+        "name": "Pending updates"
+      },
+      "guest_status": {
+        "name": "Status"
+      },
+      "disk_usage": {
+        "name": "Disk usage"
+      },
+      "io_pressure": {
+        "name": "IO pressure"
+      },
+      "cpu_pressure": {
+        "name": "CPU pressure"
+      },
+      "memory_pressure": {
+        "name": "Memory pressure"
+      },
+      "disk_read": {
+        "name": "Disk read"
+      },
+      "disk_write": {
+        "name": "Disk write"
+      },
+      "network_in": {
+        "name": "Network in"
+      },
+      "network_out": {
+        "name": "Network out"
+      },
+      "backup_status": {
+        "name": "Backup status",
+        "state": {
+          "ok": "OK",
+          "warning": "OK with warnings",
+          "failed": "Failed",
+          "running": "Running",
+          "none": "No backup found"
+        }
+      },
+      "last_backup": {
+        "name": "Last backup"
+      },
+      "storage_usage": {
+        "name": "Storage {storage} usage"
+      },
+      "failed_tasks": {
+        "name": "Failed tasks"
+      },
+      "datastore_usage": {
+        "name": "Usage"
+      },
+      "datastore_used": {
+        "name": "Used"
+      },
+      "datastore_available": {
+        "name": "Available"
+      },
+      "estimated_full": {
+        "name": "Estimated full"
+      },
+      "snapshots": {
+        "name": "Snapshots"
+      },
+      "failed_verifications": {
+        "name": "Failed verifications"
+      },
+      "task_errors": {
+        "name": "Failed tasks"
+      },
+      "gc_status": {
+        "name": "Garbage collection",
+        "state": {
+          "ok": "OK",
+          "warning": "Warnings",
+          "error": "Error",
+          "unknown": "Unknown",
+          "running": "Running",
+          "never": "Never run"
+        }
+      },
+      "dedup_factor": {
+        "name": "Deduplication factor"
+      }
+    },
+    "binary_sensor": {
+      "backup_problem": {
+        "name": "Backup problem"
+      },
+      "updates_available": {
+        "name": "Updates available"
+      },
+      "nodes_offline": {
+        "name": "Node offline"
+      },
+      "online": {
+        "name": "Online"
+      },
+      "backup_running": {
+        "name": "Backup running"
+      },
+      "backup_job_failed": {
+        "name": "Backup job failed"
+      },
+      "running": {
+        "name": "Running"
+      },
+      "datastore_problem": {
+        "name": "Problem"
+      }
+    }
+  }
+}

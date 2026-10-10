@@ -1,0 +1,114 @@
+{
+  "entity": {
+    "sensor": {
+      "cpu_usage": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "io_wait": {
+        "default": "mdi:timer-sand"
+      },
+      "load_1m": {
+        "default": "mdi:gauge"
+      },
+      "memory_usage": {
+        "default": "mdi:memory"
+      },
+      "memory_used": {
+        "default": "mdi:memory"
+      },
+      "swap_usage": {
+        "default": "mdi:swap-horizontal"
+      },
+      "root_disk_usage": {
+        "default": "mdi:harddisk"
+      },
+      "disk_usage": {
+        "default": "mdi:harddisk"
+      },
+      "storage_usage": {
+        "default": "mdi:database"
+      },
+      "updates": {
+        "default": "mdi:package-up"
+      },
+      "updates_total": {
+        "default": "mdi:package-up"
+      },
+      "nodes_online": {
+        "default": "mdi:server-network"
+      },
+      "guests_running": {
+        "default": "mdi:monitor-multiple"
+      },
+      "backup_failures": {
+        "default": "mdi:backup-restore"
+      },
+      "backup_problems": {
+        "default": "mdi:backup-restore"
+      },
+      "guest_status": {
+        "default": "mdi:monitor"
+      },
+      "io_pressure": {
+        "default": "mdi:speedometer"
+      },
+      "cpu_pressure": {
+        "default": "mdi:speedometer"
+      },
+      "memory_pressure": {
+        "default": "mdi:speedometer"
+      },
+      "backup_status": {
+        "default": "mdi:backup-restore",
+        "state": {
+          "failed": "mdi:alert-circle",
+          "running": "mdi:progress-upload"
+        }
+      },
+      "last_backup": {
+        "default": "mdi:history"
+      },
+      "failed_tasks": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "task_errors": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "datastore_usage": {
+        "default": "mdi:database"
+      },
+      "datastore_used": {
+        "default": "mdi:database"
+      },
+      "datastore_available": {
+        "default": "mdi:database-outline"
+      },
+      "estimated_full": {
+        "default": "mdi:database-clock"
+      },
+      "snapshots": {
+        "default": "mdi:camera-burst"
+      },
+      "failed_verifications": {
+        "default": "mdi:shield-alert"
+      },
+      "gc_status": {
+        "default": "mdi:delete-sweep"
+      },
+      "dedup_factor": {
+        "default": "mdi:content-duplicate"
+      },
+      "pve_version": {
+        "default": "mdi:information-outline"
+      },
+      "pbs_version": {
+        "default": "mdi:information-outline"
+      }
+    },
+    "binary_sensor": {
+      "backup_running": {
+        "default": "mdi:progress-upload"
+      }
+    }
+  }
+}

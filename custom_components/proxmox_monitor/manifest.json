@@ -1,0 +1,13 @@
+{
+  "domain": "proxmox_monitor",
+  "name": "Proxmox Monitor (PVE + PBS)",
+  "codeowners": ["@netadmindave"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/netadmindave/ha-proxmox-monitor",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/netadmindave/ha-proxmox-monitor/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
