@@ -1,0 +1,248 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Proxmox Monitor",
+        "description": "Zer gainbegiratu nahi duzu?",
+        "menu_options": {
+          "pve": "Proxmox VE (nodoa edo klusterra)",
+          "pbs": "Proxmox Backup Server"
+        }
+      },
+      "pve": {
+        "title": "Proxmox VE",
+        "description": "Konektatu soilik irakurtzeko API token batekin. Esleitu tokenari PVEAuditor rola `/` bidean (gehitu Sys.Modify `/nodes` bidean, APT eguneratzeen kopurua nahi baduzu bakarrik).",
+        "data": {
+          "host": "Ostalaria",
+          "port": "Ataka",
+          "token_id": "API tokenaren IDa",
+          "token_secret": "API tokenaren sekretua",
+          "verify_ssl": "Egiaztatu TLS ziurtagiria"
+        },
+        "data_description": {
+          "host": "IP helbidea edo ostalari-izena (https:// gabe).",
+          "token_id": "Tokenaren ID osoa, adib. hass@pve!homeassistant",
+          "token_secret": "Tokena sortzean behin bakarrik erakusten den UUIDa.",
+          "verify_ssl": "Utzi desaktibatuta lehenetsitako ziurtagiri autosinatua erabiltzen baduzu."
+        }
+      },
+      "pbs": {
+        "title": "Proxmox Backup Server",
+        "description": "Konektatu soilik irakurtzeko API token batekin. Esleitu tokenari Audit rola `/` bidean.",
+        "data": {
+          "host": "Ostalaria",
+          "port": "Ataka",
+          "token_id": "API tokenaren IDa",
+          "token_secret": "API tokenaren sekretua",
+          "verify_ssl": "Egiaztatu TLS ziurtagiria"
+        },
+        "data_description": {
+          "host": "IP helbidea edo ostalari-izena (https:// gabe).",
+          "token_id": "Tokenaren ID osoa, adib. hass@pve!homeassistant",
+          "token_secret": "Tokena sortzean behin bakarrik erakusten den UUIDa.",
+          "verify_ssl": "Utzi desaktibatuta lehenetsitako ziurtagiri autosinatua erabiltzen baduzu."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Berriro autentifikatu {host}",
+        "description": "API tokena baztertu da. Sartu tokenaren ID eta sekretu berriak.",
+        "data": {
+          "token_id": "API tokenaren IDa",
+          "token_secret": "API tokenaren sekretua"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Ezin izan da konektatu. Egiaztatu ostalaria, ataka eta TLS ezarpena.",
+      "invalid_auth": "Tokenaren IDa edo sekretua baztertu da.",
+      "missing_permission": "Tokena baliozkoa da, baina ezin ditu oinarrizko amaiera-puntuak irakurri. Egiaztatu tokenari berari esleitutako rola/ACLa (pribilegioen bereizketa).",
+      "invalid_token_id": "Tokenaren IDak user@realm!tokenname formatua izan behar du",
+      "unknown": "Ustekabeko errorea; ikusi erregistroa."
+    },
+    "abort": {
+      "already_configured": "Zerbitzari hau dagoeneko konfiguratuta dago.",
+      "reauth_successful": "Berriro autentifikatu da."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Galdeketa eta atalaseak",
+        "data": {
+          "scan_interval": "Metriken tartea",
+          "slow_interval": "Babeskopien / eguneratzeen / gonbidatuaren agentearen tartea",
+          "backup_stale_hours": "Azken babeskopia onaren gehieneko adina, gonbidatua markatu aurretik",
+          "backup_lookback_days": "Aztertu beharreko babeskopien historia",
+          "flag_unscheduled": "Markatu babeskopia-lan batean ere ez dauden gonbidatuak",
+          "guest_pressure": "Kontsultatu gonbidatu bakoitzaren presioa (S/I, CPU eta memoriaren PSI, PVE 9+)",
+          "error_window_hours": "Huts egindako atazak zenbatzeko tartea",
+          "usage_warn_percent": "Datu-biltegia arazotzat markatzeko atalasea"
+        },
+        "data_description": {
+          "slow_interval": "Ataza-erregistroak, APT eguneratzeen zerrendak, gonbidatuaren agentearen fitxategi-sistemaren informazioa eta PBS snapshot-zerrendak poliki aldatzen dira; nahikoa da minutu gutxian behin kontsultatzea.",
+          "backup_lookback_days": "Babeskopien arteko tartea baino luzeagoa izan behar du (adib. 8 asteroko babeskopietarako).",
+          "guest_pressure": "Eskaera gehigarri bat martxan dagoen gonbidatu bakoitzeko, ziklo bakoitzean."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cpu_usage": {
+        "name": "CPU erabilera"
+      },
+      "io_wait": {
+        "name": "S/I itxarotea"
+      },
+      "load_1m": {
+        "name": "Karga (1 min)"
+      },
+      "memory_usage": {
+        "name": "Memoria-erabilera"
+      },
+      "memory_used": {
+        "name": "Erabilitako memoria"
+      },
+      "swap_usage": {
+        "name": "Swap-erabilera"
+      },
+      "root_disk_usage": {
+        "name": "Erro-diskoaren erabilera"
+      },
+      "last_boot": {
+        "name": "Azken abiaraztea"
+      },
+      "updates": {
+        "name": "Egiteke dauden eguneratzeak"
+      },
+      "pve_version": {
+        "name": "PVE bertsioa"
+      },
+      "pbs_version": {
+        "name": "PBS bertsioa"
+      },
+      "nodes_online": {
+        "name": "Linean dauden nodoak"
+      },
+      "guests_running": {
+        "name": "Martxan dauden gonbidatuak"
+      },
+      "backup_failures": {
+        "name": "Huts egindako babeskopiak"
+      },
+      "backup_problems": {
+        "name": "Babeskopia-arazoak dituzten gonbidatuak"
+      },
+      "updates_total": {
+        "name": "Egiteke dauden eguneratzeak"
+      },
+      "guest_status": {
+        "name": "Egoera"
+      },
+      "disk_usage": {
+        "name": "Disko-erabilera"
+      },
+      "io_pressure": {
+        "name": "S/I presioa"
+      },
+      "cpu_pressure": {
+        "name": "CPU presioa"
+      },
+      "memory_pressure": {
+        "name": "Memoria-presioa"
+      },
+      "disk_read": {
+        "name": "Disko-irakurketa"
+      },
+      "disk_write": {
+        "name": "Disko-idazketa"
+      },
+      "network_in": {
+        "name": "Sare-sarrera"
+      },
+      "network_out": {
+        "name": "Sare-irteera"
+      },
+      "backup_status": {
+        "name": "Babeskopiaren egoera",
+        "state": {
+          "ok": "Ondo",
+          "warning": "Ondo, abisuekin",
+          "failed": "Huts egin du",
+          "running": "Martxan",
+          "none": "Ez da babeskopiarik aurkitu"
+        }
+      },
+      "last_backup": {
+        "name": "Azken babeskopia"
+      },
+      "storage_usage": {
+        "name": "{storage} biltegiaren erabilera"
+      },
+      "failed_tasks": {
+        "name": "Huts egindako atazak"
+      },
+      "datastore_usage": {
+        "name": "Erabilera"
+      },
+      "datastore_used": {
+        "name": "Erabilita"
+      },
+      "datastore_available": {
+        "name": "Erabilgarri"
+      },
+      "estimated_full": {
+        "name": "Betetze-data estimatua"
+      },
+      "snapshots": {
+        "name": "Snapshotak"
+      },
+      "failed_verifications": {
+        "name": "Huts egindako egiaztapenak"
+      },
+      "task_errors": {
+        "name": "Huts egindako atazak"
+      },
+      "gc_status": {
+        "name": "Zabor-bilketa",
+        "state": {
+          "ok": "Ondo",
+          "warning": "Abisuak",
+          "error": "Errorea",
+          "unknown": "Ezezaguna",
+          "running": "Martxan",
+          "never": "Ez da inoiz exekutatu"
+        }
+      },
+      "dedup_factor": {
+        "name": "Desbikoizketa-faktorea"
+      }
+    },
+    "binary_sensor": {
+      "backup_problem": {
+        "name": "Babeskopia-arazoa"
+      },
+      "updates_available": {
+        "name": "Eguneratzeak erabilgarri"
+      },
+      "nodes_offline": {
+        "name": "Nodoa lineaz kanpo"
+      },
+      "online": {
+        "name": "Linean"
+      },
+      "backup_running": {
+        "name": "Babeskopia martxan"
+      },
+      "backup_job_failed": {
+        "name": "Babeskopia-lanak huts egin du"
+      },
+      "running": {
+        "name": "Martxan"
+      },
+      "datastore_problem": {
+        "name": "Arazoa"
+      }
+    }
+  }
+}
