@@ -1,7 +1,7 @@
 """Minimal async client for the Proxmox VE and Proxmox Backup Server REST APIs.
 
-Only API tokens are supported (no password/ticket auth), and only GET requests
-are ever issued: this integration is strictly read-only.
+Only API tokens are supported (no password/ticket auth). Everything is read with
+GET; the only POSTs are guest power actions, which the user has to enable.
 """
 
 from __future__ import annotations
@@ -18,6 +18,10 @@ REQUEST_TIMEOUT = 20
 
 class ProxmoxApiError(Exception):
     """Generic API failure."""
+
+    def __init__(self, message: str, reason: str = "") -> None:
+        super().__init__(message)
+        self.reason = reason
 
 
 class ProxmoxConnectionError(ProxmoxApiError):
@@ -80,6 +84,19 @@ class ProxmoxClient:
 
     async def get(self, path: str, params: dict[str, Any] | None = None) -> Any:
         """GET a path (e.g. "/cluster/resources") and return the `data` member."""
+        return await self._request("GET", path, params)
+
+    async def post(self, path: str, data: dict[str, Any] | None = None) -> Any:
+        """POST to a path (power actions only) and return the `data` member.
+
+        API tokens are exempt from Proxmox's CSRF check, so no extra header is
+        needed. For guest actions the returned data is the task UPID.
+        """
+        return await self._request("POST", path, data)
+
+    async def _request(
+        self, method: str, path: str, params: dict[str, Any] | None = None
+    ) -> Any:
         if params:
             # aiohttp wants str values; booleans as 0/1 like the Proxmox CLI does
             params = {
@@ -88,10 +105,13 @@ class ProxmoxClient:
                 if v is not None
             }
         url = f"{self._base}{path}"
+        kwargs: dict[str, Any] = (
+            {"params": params} if method == "GET" else {"data": params or {}}
+        )
         try:
             async with asyncio.timeout(REQUEST_TIMEOUT):
-                async with self._session.get(
-                    url, headers=self._headers, params=params
+                async with self._session.request(
+                    method, url, headers=self._headers, **kwargs
                 ) as resp:
                     if resp.status == 401:
                         raise ProxmoxAuthError(
@@ -100,9 +120,13 @@ class ProxmoxClient:
                     if resp.status == 403:
                         raise ProxmoxPermissionError(f"HTTP 403 for {path}")
                     if resp.status >= 400:
+                        # Proxmox puts the human-readable error in the reason
+                        # phrase, e.g. "500 VM 100 not running"
+                        reason = getattr(resp, "reason", "") or ""
                         body = (await resp.text())[:300]
                         raise ProxmoxApiError(
-                            f"HTTP {resp.status} {getattr(resp, 'reason', '')} for {path}: {body}"
+                            f"HTTP {resp.status} {reason} for {path}: {body}",
+                            reason=reason,
                         )
                     payload = await resp.json(content_type=None)
         except ProxmoxApiError:

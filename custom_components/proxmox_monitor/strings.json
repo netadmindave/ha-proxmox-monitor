@@ -76,14 +76,21 @@
           "flag_unscheduled": "Flag guests that are not in any backup job",
           "guest_pressure": "Poll per-guest pressure (IO/CPU/memory PSI, PVE 9+)",
           "error_window_hours": "Count failed tasks within the last",
-          "usage_warn_percent": "Flag a datastore as a problem above"
+          "usage_warn_percent": "Flag a datastore as a problem above",
+          "enable_controls": "Enable power controls (start, shut down, reboot, stop)",
+          "protected_vmids": "Protected guests (VMIDs that never get controls)"
         },
         "data_description": {
           "slow_interval": "Task logs, APT update lists, guest-agent filesystem info and PBS snapshot lists change slowly; polling them every few minutes is plenty.",
           "backup_lookback_days": "Must be longer than your backup schedule (e.g. 8 for weekly backups).",
-          "guest_pressure": "One extra request per running guest each cycle."
+          "guest_pressure": "One extra request per running guest each cycle.",
+          "enable_controls": "Adds buttons and a power switch to every VM and container. The API token needs the VM.PowerMgmt privilege (see the README).",
+          "protected_vmids": "Comma-separated VMIDs, for example the VM that runs Home Assistant: 100, 105"
         }
       }
+    },
+    "error": {
+      "invalid_vmids": "Enter VMIDs as whole numbers separated by commas."
     }
   },
   "entity": {
@@ -216,6 +223,36 @@
       },
       "dedup_factor": {
         "name": "Deduplication factor"
+      },
+      "network_received": {
+        "name": "Network received"
+      },
+      "network_sent": {
+        "name": "Network sent"
+      },
+      "disk_read_total": {
+        "name": "Disk read total"
+      },
+      "disk_written_total": {
+        "name": "Disk written total"
+      },
+      "ip_address": {
+        "name": "IP address"
+      },
+      "os": {
+        "name": "Operating system"
+      },
+      "node": {
+        "name": "Node"
+      },
+      "vcpus": {
+        "name": "vCPUs"
+      },
+      "memory_size": {
+        "name": "Memory size"
+      },
+      "disk_size": {
+        "name": "Disk size"
       }
     },
     "binary_sensor": {
@@ -242,7 +279,61 @@
       },
       "datastore_problem": {
         "name": "Problem"
+      },
+      "start_at_boot": {
+        "name": "Start at boot"
+      },
+      "guest_agent": {
+        "name": "Guest agent"
       }
+    },
+    "button": {
+      "start": {
+        "name": "Start"
+      },
+      "shutdown": {
+        "name": "Shut down"
+      },
+      "reboot": {
+        "name": "Reboot"
+      },
+      "stop": {
+        "name": "Stop (force)"
+      },
+      "reset": {
+        "name": "Reset (force)"
+      },
+      "suspend": {
+        "name": "Pause"
+      },
+      "resume": {
+        "name": "Resume"
+      }
+    },
+    "switch": {
+      "power": {
+        "name": "Power"
+      }
+    }
+  },
+  "exceptions": {
+    "guest_not_found": {
+      "message": "Guest {vmid} no longer exists."
+    },
+    "controls_disabled": {
+      "message": "Power controls are turned off for {name}. Enable them in the integration options."
+    },
+    "no_power_permission": {
+      "message": "The API token is not allowed to control {name}. Grant it the VM.PowerMgmt privilege (see the README)."
+    },
+    "action_failed": {
+      "message": "Could not {action} {name}: {error}"
+    }
+  },
+  "issues": {
+    "missing_power_permission": {
+      "title": "Proxmox token can't control some guests",
+      "description": "Power controls are enabled for {entry}, but the API token lacks the VM.PowerMgmt privilege for: {guests}. Their buttons and power switch stay unavailable until you grant it, or add them to the protected guests in the integration options."
     }
   }
 }

@@ -76,14 +76,21 @@
           "flag_unscheduled": "Markatu babeskopia-lan batean ere ez dauden gonbidatuak",
           "guest_pressure": "Kontsultatu gonbidatu bakoitzaren presioa (S/I, CPU eta memoriaren PSI, PVE 9+)",
           "error_window_hours": "Huts egindako atazak zenbatzeko tartea",
-          "usage_warn_percent": "Datu-biltegia arazotzat markatzeko atalasea"
+          "usage_warn_percent": "Datu-biltegia arazotzat markatzeko atalasea",
+          "enable_controls": "Gaitu pizte-kontrolak (abiarazi, itzali, berrabiarazi, gelditu)",
+          "protected_vmids": "Gonbidatu babestuak (inoiz kontrolik izango ez duten VMIDak)"
         },
         "data_description": {
           "slow_interval": "Ataza-erregistroak, APT eguneratzeen zerrendak, gonbidatuaren agentearen fitxategi-sistemaren informazioa eta PBS snapshot-zerrendak poliki aldatzen dira; nahikoa da minutu gutxian behin kontsultatzea.",
           "backup_lookback_days": "Babeskopien arteko tartea baino luzeagoa izan behar du (adib. 8 asteroko babeskopietarako).",
-          "guest_pressure": "Eskaera gehigarri bat martxan dagoen gonbidatu bakoitzeko, ziklo bakoitzean."
+          "guest_pressure": "Eskaera gehigarri bat martxan dagoen gonbidatu bakoitzeko, ziklo bakoitzean.",
+          "enable_controls": "Botoiak eta pizte-etengailu bat gehitzen dizkio VM eta edukiontzi bakoitzari. API tokenak VM.PowerMgmt pribilegioa behar du (ikus README).",
+          "protected_vmids": "Komaz bereizitako VMIDak, adibidez Home Assistant exekutatzen duen VMa: 100, 105"
         }
       }
+    },
+    "error": {
+      "invalid_vmids": "Idatzi VMIDak zenbaki oso gisa, komaz bereizita."
     }
   },
   "entity": {
@@ -104,7 +111,7 @@
         "name": "Erabilitako memoria"
       },
       "swap_usage": {
-        "name": "Swap-erabilera"
+        "name": "Swap erabilera"
       },
       "root_disk_usage": {
         "name": "Erro-diskoaren erabilera"
@@ -216,6 +223,36 @@
       },
       "dedup_factor": {
         "name": "Desbikoizketa-faktorea"
+      },
+      "network_received": {
+        "name": "Jasotako sare-datuak"
+      },
+      "network_sent": {
+        "name": "Bidalitako sare-datuak"
+      },
+      "disk_read_total": {
+        "name": "Diskotik irakurritakoa guztira"
+      },
+      "disk_written_total": {
+        "name": "Diskoan idatzitakoa guztira"
+      },
+      "ip_address": {
+        "name": "IP helbidea"
+      },
+      "os": {
+        "name": "Sistema eragilea"
+      },
+      "node": {
+        "name": "Nodoa"
+      },
+      "vcpus": {
+        "name": "vCPUak"
+      },
+      "memory_size": {
+        "name": "Memoriaren tamaina"
+      },
+      "disk_size": {
+        "name": "Diskoaren tamaina"
       }
     },
     "binary_sensor": {
@@ -242,7 +279,61 @@
       },
       "datastore_problem": {
         "name": "Arazoa"
+      },
+      "start_at_boot": {
+        "name": "Abioan abiarazi"
+      },
+      "guest_agent": {
+        "name": "Gonbidatuaren agentea"
       }
+    },
+    "button": {
+      "start": {
+        "name": "Abiarazi"
+      },
+      "shutdown": {
+        "name": "Itzali"
+      },
+      "reboot": {
+        "name": "Berrabiarazi"
+      },
+      "stop": {
+        "name": "Gelditu (behartuta)"
+      },
+      "reset": {
+        "name": "Berrezarri (behartuta)"
+      },
+      "suspend": {
+        "name": "Pausatu"
+      },
+      "resume": {
+        "name": "Jarraitu"
+      }
+    },
+    "switch": {
+      "power": {
+        "name": "Piztuta"
+      }
+    }
+  },
+  "exceptions": {
+    "guest_not_found": {
+      "message": "{vmid} gonbidatua ez da existitzen jada."
+    },
+    "controls_disabled": {
+      "message": "Pizte-kontrolak desaktibatuta daude {name} gonbidatuarentzat. Gaitu integrazioaren aukeretan."
+    },
+    "no_power_permission": {
+      "message": "API tokenak ez du {name} kontrolatzeko baimenik. Eman VM.PowerMgmt pribilegioa (ikus README)."
+    },
+    "action_failed": {
+      "message": "Ezin izan da «{action}» exekutatu {name} gonbidatuan: {error}"
+    }
+  },
+  "issues": {
+    "missing_power_permission": {
+      "title": "Proxmox tokenak ezin ditu gonbidatu batzuk kontrolatu",
+      "description": "Pizte-kontrolak gaituta daude {entry} sarreran, baina API tokenak ez du VM.PowerMgmt pribilegioa honako hauetarako: {guests}. Haien botoiak eta pizte-etengailua erabilezin egongo dira pribilegioa eman arte, edo integrazioaren aukeretan gonbidatu babestuetara gehitu arte."
     }
   }
 }
