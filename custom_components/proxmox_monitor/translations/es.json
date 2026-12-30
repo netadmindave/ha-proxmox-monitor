@@ -1,0 +1,248 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Proxmox Monitor",
+        "description": "¿Qué quieres supervisar?",
+        "menu_options": {
+          "pve": "Proxmox VE (nodo o clúster)",
+          "pbs": "Proxmox Backup Server"
+        }
+      },
+      "pve": {
+        "title": "Proxmox VE",
+        "description": "Conéctate con un token de API de solo lectura. Asigna al token el rol PVEAuditor en `/` (añade Sys.Modify en `/nodes` solo si quieres el número de actualizaciones de APT).",
+        "data": {
+          "host": "Host",
+          "port": "Puerto",
+          "token_id": "ID del token de API",
+          "token_secret": "Secreto del token de API",
+          "verify_ssl": "Verificar el certificado TLS"
+        },
+        "data_description": {
+          "host": "Dirección IP o nombre de host (sin https://).",
+          "token_id": "ID completo del token, p. ej. hass@pve!homeassistant",
+          "token_secret": "El UUID que se muestra una sola vez al crear el token.",
+          "verify_ssl": "Déjalo desactivado si usas el certificado autofirmado predeterminado."
+        }
+      },
+      "pbs": {
+        "title": "Proxmox Backup Server",
+        "description": "Conéctate con un token de API de solo lectura. Asigna al token el rol Audit en `/`.",
+        "data": {
+          "host": "Host",
+          "port": "Puerto",
+          "token_id": "ID del token de API",
+          "token_secret": "Secreto del token de API",
+          "verify_ssl": "Verificar el certificado TLS"
+        },
+        "data_description": {
+          "host": "Dirección IP o nombre de host (sin https://).",
+          "token_id": "ID completo del token, p. ej. hass@pve!homeassistant",
+          "token_secret": "El UUID que se muestra una sola vez al crear el token.",
+          "verify_ssl": "Déjalo desactivado si usas el certificado autofirmado predeterminado."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Volver a autenticar {host}",
+        "description": "Se ha rechazado el token de API. Introduce un nuevo ID y secreto del token.",
+        "data": {
+          "token_id": "ID del token de API",
+          "token_secret": "Secreto del token de API"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "No se ha podido conectar. Comprueba el host, el puerto y el ajuste de TLS.",
+      "invalid_auth": "Se ha rechazado el ID o el secreto del token.",
+      "missing_permission": "El token es válido, pero no puede leer los puntos de conexión básicos. Comprueba el rol/ACL asignado al propio token (separación de privilegios).",
+      "invalid_token_id": "El ID del token debe tener el formato user@realm!tokenname",
+      "unknown": "Error inesperado; consulta el registro."
+    },
+    "abort": {
+      "already_configured": "Este servidor ya está configurado.",
+      "reauth_successful": "La reautenticación se ha realizado correctamente."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sondeo y umbrales",
+        "data": {
+          "scan_interval": "Intervalo de métricas",
+          "slow_interval": "Intervalo de copias de seguridad / actualizaciones / agente del invitado",
+          "backup_stale_hours": "Marcar un invitado cuando su última copia de seguridad correcta tenga más de",
+          "backup_lookback_days": "Historial de copias de seguridad que analizar",
+          "flag_unscheduled": "Marcar los invitados que no estén en ningún trabajo de copia de seguridad",
+          "guest_pressure": "Sondear la presión por invitado (PSI de E/S, CPU y memoria, PVE 9+)",
+          "error_window_hours": "Contar las tareas fallidas de las últimas",
+          "usage_warn_percent": "Marcar un almacén de datos como problema por encima de"
+        },
+        "data_description": {
+          "slow_interval": "Los registros de tareas, las listas de actualizaciones de APT, la información del sistema de archivos del agente del invitado y las listas de instantáneas de PBS cambian despacio; basta con sondearlos cada pocos minutos.",
+          "backup_lookback_days": "Debe ser mayor que el intervalo entre tus copias de seguridad (p. ej. 8 para copias semanales).",
+          "guest_pressure": "Una solicitud adicional por cada invitado en ejecución en cada ciclo."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cpu_usage": {
+        "name": "Uso de CPU"
+      },
+      "io_wait": {
+        "name": "Espera de E/S"
+      },
+      "load_1m": {
+        "name": "Carga (1 min)"
+      },
+      "memory_usage": {
+        "name": "Uso de memoria"
+      },
+      "memory_used": {
+        "name": "Memoria usada"
+      },
+      "swap_usage": {
+        "name": "Uso de swap"
+      },
+      "root_disk_usage": {
+        "name": "Uso del disco raíz"
+      },
+      "last_boot": {
+        "name": "Último arranque"
+      },
+      "updates": {
+        "name": "Actualizaciones pendientes"
+      },
+      "pve_version": {
+        "name": "Versión de PVE"
+      },
+      "pbs_version": {
+        "name": "Versión de PBS"
+      },
+      "nodes_online": {
+        "name": "Nodos en línea"
+      },
+      "guests_running": {
+        "name": "Invitados en ejecución"
+      },
+      "backup_failures": {
+        "name": "Copias de seguridad fallidas"
+      },
+      "backup_problems": {
+        "name": "Invitados con problemas de copia de seguridad"
+      },
+      "updates_total": {
+        "name": "Actualizaciones pendientes"
+      },
+      "guest_status": {
+        "name": "Estado"
+      },
+      "disk_usage": {
+        "name": "Uso de disco"
+      },
+      "io_pressure": {
+        "name": "Presión de E/S"
+      },
+      "cpu_pressure": {
+        "name": "Presión de CPU"
+      },
+      "memory_pressure": {
+        "name": "Presión de memoria"
+      },
+      "disk_read": {
+        "name": "Lectura de disco"
+      },
+      "disk_write": {
+        "name": "Escritura de disco"
+      },
+      "network_in": {
+        "name": "Entrada de red"
+      },
+      "network_out": {
+        "name": "Salida de red"
+      },
+      "backup_status": {
+        "name": "Estado de la copia de seguridad",
+        "state": {
+          "ok": "Correcta",
+          "warning": "Correcta con advertencias",
+          "failed": "Fallida",
+          "running": "En curso",
+          "none": "No se ha encontrado ninguna copia de seguridad"
+        }
+      },
+      "last_backup": {
+        "name": "Última copia de seguridad"
+      },
+      "storage_usage": {
+        "name": "Uso del almacenamiento {storage}"
+      },
+      "failed_tasks": {
+        "name": "Tareas fallidas"
+      },
+      "datastore_usage": {
+        "name": "Uso"
+      },
+      "datastore_used": {
+        "name": "Usado"
+      },
+      "datastore_available": {
+        "name": "Disponible"
+      },
+      "estimated_full": {
+        "name": "Fecha estimada de llenado"
+      },
+      "snapshots": {
+        "name": "Instantáneas"
+      },
+      "failed_verifications": {
+        "name": "Verificaciones fallidas"
+      },
+      "task_errors": {
+        "name": "Tareas fallidas"
+      },
+      "gc_status": {
+        "name": "Recolección de basura",
+        "state": {
+          "ok": "Correcta",
+          "warning": "Advertencias",
+          "error": "Error",
+          "unknown": "Desconocido",
+          "running": "En curso",
+          "never": "Nunca ejecutada"
+        }
+      },
+      "dedup_factor": {
+        "name": "Factor de deduplicación"
+      }
+    },
+    "binary_sensor": {
+      "backup_problem": {
+        "name": "Problema de copia de seguridad"
+      },
+      "updates_available": {
+        "name": "Actualizaciones disponibles"
+      },
+      "nodes_offline": {
+        "name": "Nodo sin conexión"
+      },
+      "online": {
+        "name": "En línea"
+      },
+      "backup_running": {
+        "name": "Copia de seguridad en curso"
+      },
+      "backup_job_failed": {
+        "name": "Trabajo de copia de seguridad fallido"
+      },
+      "running": {
+        "name": "En ejecución"
+      },
+      "datastore_problem": {
+        "name": "Problema"
+      }
+    }
+  }
+}
