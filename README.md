@@ -1,4 +1,16 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/netadmindave/ha-proxmox-monitor/main/custom_components/proxmox_monitor/brand/dark_logo@2x.png">
+    <img alt="Proxmox Monitor" src="https://raw.githubusercontent.com/netadmindave/ha-proxmox-monitor/main/custom_components/proxmox_monitor/brand/logo@2x.png" height="110">
+  </picture>
+</p>
+
 # Proxmox Monitor (PVE + PBS) for Home Assistant
+
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![Validate](https://github.com/netadmindave/ha-proxmox-monitor/actions/workflows/validate.yml/badge.svg)](https://github.com/netadmindave/ha-proxmox-monitor/actions/workflows/validate.yml)
+[![Tests](https://github.com/netadmindave/ha-proxmox-monitor/actions/workflows/tests.yml/badge.svg)](https://github.com/netadmindave/ha-proxmox-monitor/actions/workflows/tests.yml)
+[![Release](https://img.shields.io/github/v/release/netadmindave/ha-proxmox-monitor)](https://github.com/netadmindave/ha-proxmox-monitor/releases)
 
 Read-only monitoring of **Proxmox VE** clusters/nodes and **Proxmox Backup Server** over the REST API, using API tokens only. Set up entirely from the UI, one entry per PVE cluster (or standalone node) and one per PBS.
 
@@ -39,10 +51,21 @@ A datastore is a **Problem** when: the datastore reports an error, usage is abov
 
 ## Installation
 
-**HACS:** add this repository as a custom repository (type *Integration*), install, restart.
-**Manual:** copy `custom_components/proxmox_monitor` into `/config/custom_components/`, restart.
+### HACS (recommended)
 
-Then *Settings → Devices & services → Add integration → Proxmox Monitor* and pick PVE or PBS. Add it twice for both.
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=netadmindave&repository=ha-proxmox-monitor&category=integration)
+
+Or manually: *HACS → ⋮ → Custom repositories*, add `https://github.com/netadmindave/ha-proxmox-monitor` with type **Integration**, then download *Proxmox Monitor* and restart Home Assistant.
+
+### Manual
+
+Copy `custom_components/proxmox_monitor` into `/config/custom_components/` and restart.
+
+### Then
+
+[![Open your Home Assistant instance and start setting up the integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=proxmox_monitor)
+
+Or *Settings → Devices & services → Add integration → Proxmox Monitor* and pick PVE or PBS. Add it twice for both.
 
 ## Creating the tokens
 
@@ -121,11 +144,18 @@ automation:
 - Package updates **inside** guests aren't visible through the Proxmox API (that would need an agent exec, which this integration deliberately never does).
 - Per-guest pressure needs PVE 9; on PVE 8 those entities aren't created.
 - The integration never writes, starts, stops or refreshes anything.
+- The integration icon/logo are shipped in `custom_components/proxmox_monitor/brand/`, which Home Assistant reads from **2026.3** on. Older versions work fine but show a placeholder icon.
+
+## Translations
+
+English, Spanish (es, thanks to @jokinzengotita) and Basque (eu, thanks to @jokinzengotita).
+
+To add a language, copy `custom_components/proxmox_monitor/translations/en.json` to `<language code>.json` and translate the values only: keep every key, and keep placeholders such as `{host}` and `{storage}` exactly as they are. The test suite checks this.
 
 ## Development
 
 ```bash
-pip install pytest-homeassistant-custom-component
+pip install -r requirements_test.txt
 pytest
 ```
 
