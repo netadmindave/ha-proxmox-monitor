@@ -103,11 +103,90 @@
       },
       "pbs_version": {
         "default": "mdi:information-outline"
+      },
+      "network_received": {
+        "default": "mdi:download-network"
+      },
+      "network_sent": {
+        "default": "mdi:upload-network"
+      },
+      "disk_read_total": {
+        "default": "mdi:harddisk"
+      },
+      "disk_written_total": {
+        "default": "mdi:harddisk-plus"
+      },
+      "ip_address": {
+        "default": "mdi:ip-network"
+      },
+      "os": {
+        "default": "mdi:linux"
+      },
+      "node": {
+        "default": "mdi:server"
+      },
+      "vcpus": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "memory_size": {
+        "default": "mdi:memory"
+      },
+      "disk_size": {
+        "default": "mdi:harddisk"
+      },
+      "network_in": {
+        "default": "mdi:download-network"
+      },
+      "network_out": {
+        "default": "mdi:upload-network"
+      },
+      "disk_read": {
+        "default": "mdi:harddisk"
+      },
+      "disk_write": {
+        "default": "mdi:harddisk"
       }
     },
     "binary_sensor": {
       "backup_running": {
         "default": "mdi:progress-upload"
+      },
+      "start_at_boot": {
+        "default": "mdi:power-cycle"
+      },
+      "guest_agent": {
+        "default": "mdi:robot"
+      }
+    },
+    "button": {
+      "start": {
+        "default": "mdi:play"
+      },
+      "shutdown": {
+        "default": "mdi:power"
+      },
+      "reboot": {
+        "default": "mdi:restart"
+      },
+      "stop": {
+        "default": "mdi:stop"
+      },
+      "reset": {
+        "default": "mdi:restart-alert"
+      },
+      "suspend": {
+        "default": "mdi:pause"
+      },
+      "resume": {
+        "default": "mdi:play-pause"
+      }
+    },
+    "switch": {
+      "power": {
+        "default": "mdi:power",
+        "state": {
+          "off": "mdi:power-off"
+        }
       }
     }
   }

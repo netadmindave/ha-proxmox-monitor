@@ -27,10 +27,12 @@ from .api import (
 from .const import (
     CONF_BACKUP_LOOKBACK_DAYS,
     CONF_BACKUP_STALE_HOURS,
+    CONF_ENABLE_CONTROLS,
     CONF_ERROR_WINDOW_HOURS,
     CONF_FLAG_UNSCHEDULED,
     CONF_GUEST_PRESSURE,
     CONF_KIND,
+    CONF_PROTECTED_VMIDS,
     CONF_SCAN_INTERVAL,
     CONF_SLOW_INTERVAL,
     CONF_TOKEN_ID,
@@ -38,10 +40,12 @@ from .const import (
     CONF_USAGE_WARN_PERCENT,
     DEFAULT_BACKUP_LOOKBACK_DAYS,
     DEFAULT_BACKUP_STALE_HOURS,
+    DEFAULT_ENABLE_CONTROLS,
     DEFAULT_ERROR_WINDOW_HOURS,
     DEFAULT_FLAG_UNSCHEDULED,
     DEFAULT_GUEST_PRESSURE,
     DEFAULT_PORT,
+    DEFAULT_PROTECTED_VMIDS,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_SLOW_INTERVAL,
     DEFAULT_USAGE_WARN_PERCENT,
@@ -49,6 +53,7 @@ from .const import (
     KIND_PBS,
     KIND_PVE,
 )
+from .coordinator import parse_vmids
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -253,13 +258,20 @@ class ProxmoxMonitorOptionsFlow(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(
-                data={
+            try:
+                vmids = parse_vmids(user_input.get(CONF_PROTECTED_VMIDS))
+            except ValueError:
+                errors[CONF_PROTECTED_VMIDS] = "invalid_vmids"
+            else:
+                data = {
                     k: (int(v) if isinstance(v, float) else v)
                     for k, v in user_input.items()
                 }
-            )
+                if CONF_PROTECTED_VMIDS in data:
+                    data[CONF_PROTECTED_VMIDS] = ", ".join(map(str, sorted(vmids)))
+                return self.async_create_entry(data=data)
 
         kind = self.config_entry.data[CONF_KIND]
         opts = self.config_entry.options
@@ -298,6 +310,14 @@ class ProxmoxMonitorOptionsFlow(OptionsFlow):
                         CONF_GUEST_PRESSURE,
                         default=opts.get(CONF_GUEST_PRESSURE, DEFAULT_GUEST_PRESSURE),
                     ): bool,
+                    vol.Required(
+                        CONF_ENABLE_CONTROLS,
+                        default=opts.get(CONF_ENABLE_CONTROLS, DEFAULT_ENABLE_CONTROLS),
+                    ): bool,
+                    vol.Optional(
+                        CONF_PROTECTED_VMIDS,
+                        default=opts.get(CONF_PROTECTED_VMIDS, DEFAULT_PROTECTED_VMIDS),
+                    ): str,
                 }
             )
         else:
@@ -317,4 +337,7 @@ class ProxmoxMonitorOptionsFlow(OptionsFlow):
                     ): _num(50, 100, "%"),
                 }
             )
-        return self.async_show_form(step_id="init", data_schema=vol.Schema(fields))
+        schema = vol.Schema(fields)
+        if user_input is not None:
+            schema = self.add_suggested_values_to_schema(schema, user_input)
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

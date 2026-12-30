@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import logging
 import time
 from collections.abc import Awaitable
@@ -10,8 +11,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, TypeVar
 
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.components import persistent_notification
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -23,19 +27,25 @@ from .api import (
     ProxmoxPermissionError,
 )
 from .const import (
+    ACTION_REBOOT,
+    ACTION_SHUTDOWN,
     CONF_BACKUP_LOOKBACK_DAYS,
     CONF_BACKUP_STALE_HOURS,
+    CONF_ENABLE_CONTROLS,
     CONF_ERROR_WINDOW_HOURS,
     CONF_FLAG_UNSCHEDULED,
     CONF_GUEST_PRESSURE,
+    CONF_PROTECTED_VMIDS,
     CONF_SCAN_INTERVAL,
     CONF_SLOW_INTERVAL,
     CONF_USAGE_WARN_PERCENT,
     DEFAULT_BACKUP_LOOKBACK_DAYS,
     DEFAULT_BACKUP_STALE_HOURS,
+    DEFAULT_ENABLE_CONTROLS,
     DEFAULT_ERROR_WINDOW_HOURS,
     DEFAULT_FLAG_UNSCHEDULED,
     DEFAULT_GUEST_PRESSURE,
+    DEFAULT_PROTECTED_VMIDS,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_SLOW_INTERVAL,
     DEFAULT_USAGE_WARN_PERCENT,
@@ -43,14 +53,18 @@ from .const import (
     FEATURE_BACKUP_COVERAGE,
     FEATURE_BACKUP_TASKS,
     FEATURE_GUEST_AGENT,
+    FEATURE_GUEST_INFO,
     FEATURE_JOBS,
     FEATURE_PRESSURE,
     FEATURE_SNAPSHOTS,
     FEATURE_TASKS,
     FEATURE_UPDATES,
     IGNORED_FS_TYPES,
+    IGNORED_IFACE_PREFIXES,
     KIND_PBS,
     KIND_PVE,
+    OSTYPE_NAMES,
+    QEMU_ONLY_ACTIONS,
 )
 from .vzdump import GuestBackupResult, VzdumpTaskResult, parse_vzdump_log
 
@@ -101,6 +115,84 @@ def task_state(status: str | None) -> str:
     return "error"
 
 
+def parse_vmids(text: str | None) -> set[int]:
+    """Parse "100, 105 110" into {100, 105, 110}; raises ValueError on junk."""
+    out: set[int] = set()
+    for part in (text or "").replace(";", ",").replace(" ", ",").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        vmid = int(part)
+        if vmid < 1:
+            raise ValueError(part)
+        out.add(vmid)
+    return out
+
+
+def _addresses(iface: dict[str, Any]) -> list[str]:
+    """IP addresses of one interface, from guest-agent or LXC interface data."""
+    ips = [
+        a.get("ip-address")
+        for a in iface.get("ip-addresses") or []
+        if isinstance(a, dict) and a.get("ip-address")
+    ]
+    if not ips:  # LXC: inet / inet6 as "addr/prefix" strings
+        for key in ("inet", "inet6"):
+            for item in str(iface.get(key) or "").replace(",", " ").split():
+                ips.append(item.split("/")[0])
+    return [ip.split("%")[0] for ip in ips]
+
+
+def summarize_interfaces(data: Any) -> dict[str, Any] | None:
+    """Reduce guest-agent / LXC interface lists to IPs, MACs and a primary IP."""
+    if isinstance(data, dict):
+        data = data.get("result", data)
+    if not isinstance(data, list):
+        return None
+    interfaces: dict[str, list[str]] = {}
+    macs: dict[str, str] = {}
+    candidates: list[tuple[int, str]] = []
+    for iface in data:
+        if not isinstance(iface, dict):
+            continue
+        name = str(iface.get("name") or "?")
+        mac = iface.get("hardware-address") or iface.get("hwaddr")
+        ips = _addresses(iface)
+        if name == "lo":
+            continue
+        if ips:
+            interfaces[name] = ips
+        if mac and mac != "00:00:00:00:00:00":
+            macs[name] = mac
+        if name.startswith(IGNORED_IFACE_PREFIXES):
+            continue
+        for ip in ips:
+            try:
+                addr = ipaddress.ip_address(ip)
+            except ValueError:
+                continue
+            if addr.is_loopback or addr.is_link_local or addr.is_multicast:
+                continue
+            # prefer private IPv4, then any IPv4, then global IPv6
+            rank = 0 if addr.version == 4 and addr.is_private else 1
+            if addr.version == 6:
+                rank = 2 if addr.is_global else 3
+            candidates.append((rank, ip))
+    candidates.sort(key=lambda c: c[0])
+    return {
+        "primary_ip": candidates[0][1] if candidates else None,
+        "ip_addresses": interfaces,
+        "mac_addresses": macs,
+    }
+
+
+def os_name(ostype: str | None) -> str | None:
+    """Readable name for a Proxmox ostype code."""
+    if not ostype:
+        return None
+    return OSTYPE_NAMES.get(ostype, ostype.replace("-", " ").title())
+
+
 class _FeatureTracker:
     """Remembers which optional endpoints the token may use.
 
@@ -139,6 +231,8 @@ def _options(entry: ConfigEntry, kind: str) -> dict[str, Any]:
         CONF_FLAG_UNSCHEDULED: DEFAULT_FLAG_UNSCHEDULED,
         CONF_ERROR_WINDOW_HOURS: DEFAULT_ERROR_WINDOW_HOURS,
         CONF_USAGE_WARN_PERCENT: DEFAULT_USAGE_WARN_PERCENT,
+        CONF_ENABLE_CONTROLS: DEFAULT_ENABLE_CONTROLS,
+        CONF_PROTECTED_VMIDS: DEFAULT_PROTECTED_VMIDS,
     }
     return {**defaults, **entry.options}
 
@@ -246,6 +340,17 @@ class PveCoordinator(_BaseCoordinator[PveData]):
         self._not_backed_up: set[int] | None = None
         self._backup_tasks: dict[str, dict[str, Any]] = {}
         self._backups: dict[int, dict[str, Any]] = {}
+        self._guest_info: dict[int, dict[str, Any]] = {}
+        self._guest_extra: dict[int, dict[str, Any]] = {}
+        self._can_power: dict[int, bool] = {}
+        self._power_issue: list[str] = []
+        self._task_poll = 1.0  # seconds between task-status polls
+        self._info_due: set[int] = set()  # guests to re-read info for next cycle
+        self.controls_enabled = bool(self.options[CONF_ENABLE_CONTROLS])
+        try:
+            self.protected_vmids = parse_vmids(self.options[CONF_PROTECTED_VMIDS])
+        except ValueError:
+            self.protected_vmids = set()
 
     # -- fast cycle ---------------------------------------------------------
 
@@ -291,7 +396,14 @@ class PveCoordinator(_BaseCoordinator[PveData]):
             self._pressure.clear()
 
         if self._slow_due():
+            self._info_due.clear()
             await self._slow_update(nodes, guests)
+        elif due := {v: guests[v] for v in self._info_due if v in guests}:
+            # right after a power action: pick up the new IP/agent state quickly
+            self._info_due.clear()
+            unknown = [g for g in due.values() if g["vmid"] not in self._agent_enabled]
+            await asyncio.gather(*(self._fetch_guest_status(g) for g in unknown))
+            await self._fetch_guest_info(due, prune=False)
 
         self._merge(nodes, guests)
 
@@ -343,6 +455,7 @@ class PveCoordinator(_BaseCoordinator[PveData]):
             "maxcpu": res.get("maxcpu"),
             "mem_used": res.get("mem") if running else 0,
             "mem_total": res.get("maxmem"),
+            "maxdisk": res.get("maxdisk"),
             "uptime": res.get("uptime") if running else None,
             "tags": [t for t in (res.get("tags") or "").split(";") if t],
             "lock": res.get("lock"),
@@ -377,6 +490,8 @@ class PveCoordinator(_BaseCoordinator[PveData]):
                     old = prev[2].get(key)
                     if old is not None and value >= old:
                         guest[f"{key}_rate"] = round((value - old) / dt, 1)
+        for key in ("diskread", "diskwrite", "netin", "netout"):
+            guest[f"{key}_total"] = counters.get(key) if running else None
         if running:
             self._counters[vmid] = (mono, guest["node"], counters)
         else:
@@ -454,6 +569,11 @@ class PveCoordinator(_BaseCoordinator[PveData]):
             return
         if not status:
             return
+        if guest["type"] == "lxc" and status.get("maxswap"):
+            self._guest_extra[vmid] = {
+                "swap_used": status.get("swap"),
+                "swap_total": status.get("maxswap"),
+            }
         if guest["type"] == "qemu":
             self._agent_enabled[vmid] = bool(status.get("agent"))
             if qmp := status.get("qmpstatus"):
@@ -489,6 +609,10 @@ class PveCoordinator(_BaseCoordinator[PveData]):
             self._fetch_backup_coverage(),
             self._fetch_backups(online, guests),
             self._fetch_agent_fs(guests),
+        )
+        # needs the agent-enabled flags refreshed by _fetch_agent_fs
+        await asyncio.gather(
+            self._fetch_guest_info(guests), self._fetch_power_permissions(guests)
         )
 
     async def _fetch_cluster_name(self) -> None:
@@ -565,6 +689,269 @@ class PveCoordinator(_BaseCoordinator[PveData]):
         for vmid in list(self._fsinfo):
             if vmid not in guests or not guests[vmid]["running"]:
                 self._fsinfo.pop(vmid, None)
+
+    async def _fetch_guest_info(
+        self, guests: dict[int, dict[str, Any]], prune: bool = True
+    ) -> None:
+        """Config (start at boot, OS type) plus IPs / OS from agent or LXC."""
+        if not self.features.allowed(FEATURE_GUEST_INFO):
+            return
+
+        async def one(guest: dict[str, Any]) -> None:
+            vmid, node, gtype = guest["vmid"], guest["node"], guest["type"]
+            base = f"/nodes/{node}/{gtype}/{vmid}"
+            info: dict[str, Any] = {}
+            try:
+                config = await self._get(f"{base}/config") or {}
+            except ProxmoxAuthError:
+                raise
+            except ProxmoxPermissionError as err:
+                self.features.denied(FEATURE_GUEST_INFO, err)
+                return
+            except ProxmoxApiError as err:
+                _LOGGER.debug("config %s failed: %s", vmid, err)
+                config = {}
+            info["onboot"] = bool(int(config.get("onboot", 0) or 0))
+            info["ostype"] = config.get("ostype")
+            info["os"] = os_name(config.get("ostype"))
+            info["hostname"] = config.get("hostname") if gtype == "lxc" else None
+            info["agent_running"] = None
+
+            if guest["running"] and gtype == "lxc":
+                try:
+                    nets = await self._get(f"{base}/interfaces")
+                except ProxmoxAuthError:
+                    raise
+                except ProxmoxApiError as err:  # PVE < 8.1 has no endpoint
+                    _LOGGER.debug("lxc interfaces %s failed: %s", vmid, err)
+                    nets = None
+                if (summary := summarize_interfaces(nets)) is not None:
+                    info.update(summary)
+            elif guest["running"] and self._agent_enabled.get(vmid):
+                try:
+                    osinfo = await self._get(f"{base}/agent/get-osinfo")
+                    nets = await self._get(f"{base}/agent/network-get-interfaces")
+                except ProxmoxAuthError:
+                    raise
+                except ProxmoxApiError as err:
+                    # enabled in config, but the agent isn't answering
+                    _LOGGER.debug("guest agent %s not answering: %s", vmid, err)
+                    info["agent_running"] = False
+                else:
+                    info["agent_running"] = True
+                    result = (osinfo or {}).get("result", osinfo) or {}
+                    if isinstance(result, dict):
+                        info["os"] = (
+                            result.get("pretty-name")
+                            or result.get("name")
+                            or info["os"]
+                        )
+                        info["kernel"] = result.get("kernel-release")
+                    if (summary := summarize_interfaces(nets)) is not None:
+                        info.update(summary)
+            self._guest_info[vmid] = info
+
+        await asyncio.gather(*(one(g) for g in guests.values()))
+        if prune:
+            for vmid in list(self._guest_info):
+                if vmid not in guests:
+                    self._guest_info.pop(vmid, None)
+
+    async def _fetch_power_permissions(self, guests: dict[int, dict[str, Any]]) -> None:
+        """Ask Proxmox which guests this token may power-manage."""
+        if not self.controls_enabled:
+            self._can_power.clear()
+            return
+        targets = [v for v in guests if v not in self.protected_vmids]
+
+        async def one(vmid: int) -> None:
+            path = f"/vms/{vmid}"
+            try:
+                perms = await self._get("/access/permissions", {"path": path})
+            except ProxmoxAuthError:
+                raise
+            except ProxmoxApiError as err:
+                _LOGGER.debug("permission lookup for %s failed: %s", vmid, err)
+                return  # unknown: let the action itself report a problem
+            privs = (perms or {}).get(path) or {}
+            self._can_power[vmid] = bool(privs.get("VM.PowerMgmt"))
+
+        await asyncio.gather(*(one(v) for v in targets))
+        for vmid in list(self._can_power):
+            if vmid not in guests or vmid in self.protected_vmids:
+                self._can_power.pop(vmid, None)
+        denied = sorted(
+            f"{v} {guests[v]['name']}" for v, ok in self._can_power.items() if not ok
+        )
+        self._update_power_issue(denied)
+
+    @callback
+    def _update_power_issue(self, denied: list[str]) -> None:
+        issue_id = f"missing_power_permission_{self.config_entry.entry_id}"
+        if denied == self._power_issue:
+            return
+        self._power_issue = denied
+        if not denied:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="missing_power_permission",
+            translation_placeholders={
+                "entry": self.config_entry.title,
+                "guests": ", ".join(denied[:20]) + (" ..." if len(denied) > 20 else ""),
+            },
+        )
+
+    def can_power(self, vmid: int) -> bool | None:
+        """True / False when known, None when Proxmox didn't say."""
+        return self._can_power.get(vmid)
+
+    def controls_for(self, vmid: int) -> bool:
+        """Whether control entities should exist for a guest."""
+        return self.controls_enabled and vmid not in self.protected_vmids
+
+    # -- power actions -------------------------------------------------------
+
+    async def async_guest_action(self, vmid: int, action: str) -> None:
+        """Run start/shutdown/stop/reboot/... on a guest and wait for the task."""
+        guest = self.data.guests.get(vmid) if self.data else None
+        if guest is None:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="guest_not_found",
+                translation_placeholders={"vmid": str(vmid)},
+            )
+        name = f"{guest['name']} ({vmid})"
+        if not self.controls_for(vmid):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="controls_disabled",
+                translation_placeholders={"name": name},
+            )
+        if action in QEMU_ONLY_ACTIONS and guest["type"] != "qemu":
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="action_failed",
+                translation_placeholders={
+                    "action": action,
+                    "name": name,
+                    "error": "not supported for containers",
+                },
+            )
+        node = guest["node"]
+        path = f"/nodes/{node}/{guest['type']}/{vmid}/status/{action}"
+        _LOGGER.info("%s: %s requested from Home Assistant", name, action)
+        try:
+            upid = await self.client.post(path)
+        except ProxmoxAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except ProxmoxPermissionError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="no_power_permission",
+                translation_placeholders={"name": name},
+            ) from err
+        except ProxmoxApiError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="action_failed",
+                translation_placeholders={
+                    "action": action,
+                    "name": name,
+                    "error": err.reason or str(err),
+                },
+            ) from err
+
+        # shutdown/reboot wait for the guest OS; don't block the UI on that
+        wait = 15 if action in (ACTION_SHUTDOWN, ACTION_REBOOT) else 45
+        exitstatus = await self._wait_task(node, upid, wait) if upid else "OK"
+        self._schedule_refreshes(vmid)
+        if exitstatus is None:
+            self.config_entry.async_create_background_task(
+                self.hass,
+                self._watch_task(node, upid, action, name, vmid),
+                f"{DOMAIN} watch {action} {vmid}",
+            )
+            return
+        if exitstatus != "OK" and not str(exitstatus).startswith("WARNINGS"):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="action_failed",
+                translation_placeholders={
+                    "action": action,
+                    "name": name,
+                    "error": str(exitstatus),
+                },
+            )
+
+    async def _task_status(self, node: str, upid: str) -> dict[str, Any] | None:
+        try:
+            return await self._get(f"/nodes/{node}/tasks/{upid}/status")
+        except ProxmoxAuthError:
+            raise
+        except ProxmoxApiError as err:
+            _LOGGER.debug("task status %s failed: %s", upid, err)
+            return None
+
+    async def _wait_task(
+        self, node: str, upid: str, timeout: float, poll: float | None = None
+    ) -> str | None:
+        """Exit status once the task stops, or None if still running/unknown."""
+        deadline = time.monotonic() + timeout
+        misses = 0
+        while True:
+            status = await self._task_status(node, upid)
+            if status and status.get("status") == "stopped":
+                return status.get("exitstatus") or "unknown"
+            misses = misses + 1 if status is None else 0
+            if misses >= 5 or time.monotonic() >= deadline:
+                return None
+            await asyncio.sleep(poll or self._task_poll)
+
+    async def _watch_task(
+        self, node: str, upid: str, action: str, name: str, vmid: int
+    ) -> None:
+        """Follow a long shutdown/reboot and tell the user if it fails."""
+        exitstatus = await self._wait_task(node, upid, 900, poll=5 * self._task_poll)
+        self._schedule_refreshes(vmid)
+        if (
+            exitstatus is None
+            or exitstatus == "OK"
+            or exitstatus.startswith("WARNINGS")
+        ):
+            return
+        _LOGGER.warning("%s of %s failed: %s", action, name, exitstatus)
+        persistent_notification.async_create(
+            self.hass,
+            f"{action.capitalize()} of {name} failed: {exitstatus}",
+            title="Proxmox",
+            notification_id=f"{DOMAIN}_{upid}",
+        )
+
+    @callback
+    def _schedule_refreshes(self, vmid: int | None = None) -> None:
+        """Refresh now and again shortly after, while the guest changes state.
+
+        The later refreshes also re-read the guest's IP / OS info, since a
+        freshly started guest takes a while to bring its agent and network up.
+        """
+        self.hass.async_create_task(self.async_request_refresh())
+        for delay, info in ((5, False), (20, True), (60, True)):
+
+            @callback
+            def _later(_now: Any, info: bool = info) -> None:
+                if info and vmid is not None:
+                    self._info_due.add(vmid)
+                self.hass.async_create_task(self.async_request_refresh())
+
+            self.config_entry.async_on_unload(
+                async_call_later(self.hass, delay, _later)
+            )
 
     async def _fetch_backups(
         self, online: list[str], guests: dict[int, dict[str, Any]]
@@ -738,6 +1125,24 @@ class PveCoordinator(_BaseCoordinator[PveData]):
                     guest["disk_total"] = fs["total"]
                     guest["disk_source"] = "guest-agent"
                     guest["filesystems"] = fs["filesystems"]
+
+            info = self._guest_info.get(vmid, {})
+            guest["onboot"] = info.get("onboot")
+            guest["os"] = info.get("os")
+            guest["ostype"] = info.get("ostype")
+            guest["kernel"] = info.get("kernel")
+            guest["hostname"] = info.get("hostname")
+            guest["agent_running"] = (
+                info.get("agent_running") if guest["running"] else None
+            )
+            running_info = guest["running"]
+            guest["primary_ip"] = info.get("primary_ip") if running_info else None
+            guest["ip_addresses"] = info.get("ip_addresses") if running_info else None
+            guest["mac_addresses"] = info.get("mac_addresses") if running_info else None
+            extra = self._guest_extra.get(vmid, {})
+            guest["swap_used"] = extra.get("swap_used") if running_info else None
+            guest["swap_total"] = extra.get("swap_total")
+            guest["can_power"] = self._can_power.get(vmid)
 
             # backup state
             backup = self._backups.get(vmid)

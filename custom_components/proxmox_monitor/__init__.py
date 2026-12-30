@@ -6,13 +6,19 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_VERIFY_SSL, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import ProxmoxClient
 from .const import CONF_KIND, CONF_TOKEN_ID, CONF_TOKEN_SECRET, KIND_PVE
 from .coordinator import PbsCoordinator, ProxmoxCoordinator, PveCoordinator
 
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 type ProxmoxConfigEntry = ConfigEntry[ProxmoxCoordinator]
 
@@ -39,10 +45,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: ProxmoxConfigEntry) -> b
     coordinator = coordinator_cls(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    _purge_control_entities(hass, entry, coordinator)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+def _purge_control_entities(
+    hass: HomeAssistant, entry: ProxmoxConfigEntry, coordinator: ProxmoxCoordinator
+) -> None:
+    """Drop power buttons/switches that controls are no longer enabled for."""
+    registry = er.async_get(hass)
+    prefix = f"{entry.entry_id}_guest_"
+    for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if ent.domain not in (Platform.BUTTON, Platform.SWITCH):
+            continue
+        rest = ent.unique_id.removeprefix(prefix)
+        vmid = rest.split("_", 1)[0]
+        keep = (
+            coordinator.kind == KIND_PVE
+            and vmid.isdigit()
+            and coordinator.controls_for(int(vmid))
+        )
+        if not keep:
+            registry.async_remove(ent.entity_id)
 
 
 async def _async_reload(hass: HomeAssistant, entry: ProxmoxConfigEntry) -> None:

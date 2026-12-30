@@ -31,7 +31,10 @@ REFERENCE = _flatten(STRINGS)
 
 
 def test_english_matches_strings() -> None:
-    assert json.loads((COMPONENT / "translations" / "en.json").read_text("utf-8")) == STRINGS
+    assert (
+        json.loads((COMPONENT / "translations" / "en.json").read_text("utf-8"))
+        == STRINGS
+    )
 
 
 @pytest.mark.parametrize("path", LOCALES, ids=lambda p: p.stem)

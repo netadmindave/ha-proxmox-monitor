@@ -76,14 +76,21 @@
           "flag_unscheduled": "Marcar los invitados que no estén en ningún trabajo de copia de seguridad",
           "guest_pressure": "Sondear la presión por invitado (PSI de E/S, CPU y memoria, PVE 9+)",
           "error_window_hours": "Contar las tareas fallidas de las últimas",
-          "usage_warn_percent": "Marcar un almacén de datos como problema por encima de"
+          "usage_warn_percent": "Marcar un almacén de datos como problema por encima de",
+          "enable_controls": "Activar controles de encendido (iniciar, apagar, reiniciar, detener)",
+          "protected_vmids": "Invitados protegidos (VMID que nunca tendrán controles)"
         },
         "data_description": {
           "slow_interval": "Los registros de tareas, las listas de actualizaciones de APT, la información del sistema de archivos del agente del invitado y las listas de instantáneas de PBS cambian despacio; basta con sondearlos cada pocos minutos.",
           "backup_lookback_days": "Debe ser mayor que el intervalo entre tus copias de seguridad (p. ej. 8 para copias semanales).",
-          "guest_pressure": "Una solicitud adicional por cada invitado en ejecución en cada ciclo."
+          "guest_pressure": "Una solicitud adicional por cada invitado en ejecución en cada ciclo.",
+          "enable_controls": "Añade botones y un interruptor de encendido a cada VM y contenedor. El token de API necesita el privilegio VM.PowerMgmt (consulta el README).",
+          "protected_vmids": "VMID separados por comas, por ejemplo la VM que ejecuta Home Assistant: 100, 105"
         }
       }
+    },
+    "error": {
+      "invalid_vmids": "Introduce los VMID como números enteros separados por comas."
     }
   },
   "entity": {
@@ -216,6 +223,36 @@
       },
       "dedup_factor": {
         "name": "Factor de deduplicación"
+      },
+      "network_received": {
+        "name": "Datos de red recibidos"
+      },
+      "network_sent": {
+        "name": "Datos de red enviados"
+      },
+      "disk_read_total": {
+        "name": "Total leído del disco"
+      },
+      "disk_written_total": {
+        "name": "Total escrito en disco"
+      },
+      "ip_address": {
+        "name": "Dirección IP"
+      },
+      "os": {
+        "name": "Sistema operativo"
+      },
+      "node": {
+        "name": "Nodo"
+      },
+      "vcpus": {
+        "name": "vCPU"
+      },
+      "memory_size": {
+        "name": "Tamaño de memoria"
+      },
+      "disk_size": {
+        "name": "Tamaño de disco"
       }
     },
     "binary_sensor": {
@@ -242,7 +279,61 @@
       },
       "datastore_problem": {
         "name": "Problema"
+      },
+      "start_at_boot": {
+        "name": "Iniciar al arrancar"
+      },
+      "guest_agent": {
+        "name": "Agente del invitado"
       }
+    },
+    "button": {
+      "start": {
+        "name": "Iniciar"
+      },
+      "shutdown": {
+        "name": "Apagar"
+      },
+      "reboot": {
+        "name": "Reiniciar"
+      },
+      "stop": {
+        "name": "Detener (forzado)"
+      },
+      "reset": {
+        "name": "Restablecer (forzado)"
+      },
+      "suspend": {
+        "name": "Pausar"
+      },
+      "resume": {
+        "name": "Reanudar"
+      }
+    },
+    "switch": {
+      "power": {
+        "name": "Encendido"
+      }
+    }
+  },
+  "exceptions": {
+    "guest_not_found": {
+      "message": "El invitado {vmid} ya no existe."
+    },
+    "controls_disabled": {
+      "message": "Los controles de encendido están desactivados para {name}. Actívalos en las opciones de la integración."
+    },
+    "no_power_permission": {
+      "message": "El token de API no tiene permiso para controlar {name}. Concédele el privilegio VM.PowerMgmt (consulta el README)."
+    },
+    "action_failed": {
+      "message": "No se pudo ejecutar «{action}» en {name}: {error}"
+    }
+  },
+  "issues": {
+    "missing_power_permission": {
+      "title": "El token de Proxmox no puede controlar algunos invitados",
+      "description": "Los controles de encendido están activados en {entry}, pero el token de API no tiene el privilegio VM.PowerMgmt para: {guests}. Sus botones e interruptor de encendido seguirán no disponibles hasta que se lo concedas o los añadas a los invitados protegidos en las opciones de la integración."
     }
   }
 }

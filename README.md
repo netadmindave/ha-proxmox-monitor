@@ -12,7 +12,7 @@
 [![Tests](https://github.com/netadmindave/ha-proxmox-monitor/actions/workflows/tests.yml/badge.svg)](https://github.com/netadmindave/ha-proxmox-monitor/actions/workflows/tests.yml)
 [![Release](https://img.shields.io/github/v/release/netadmindave/ha-proxmox-monitor)](https://github.com/netadmindave/ha-proxmox-monitor/releases)
 
-Read-only monitoring of **Proxmox VE** clusters/nodes and **Proxmox Backup Server** over the REST API, using API tokens only. Set up entirely from the UI, one entry per PVE cluster (or standalone node) and one per PBS.
+Monitoring of **Proxmox VE** clusters/nodes and **Proxmox Backup Server** over the REST API, using API tokens only, with optional start / shut down / reboot / stop controls for every VM and container (off until you turn them on). Set up entirely from the UI, one entry per PVE cluster (or standalone node) and one per PBS.
 
 Built against the Proxmox source (pve-manager, qemu-server, pve-container, pve-storage, pve-access-control, proxmox-backup) for PVE 9 / PBS 4; PVE 8 / PBS 3 also work with the limitations noted below.
 
@@ -24,9 +24,12 @@ Built against the Proxmox source (pve-manager, qemu-server, pve-container, pve-s
 |---|---|---|
 | **Cluster** | Nodes online (+ list), Guests running (+ full VM/CT list with node and status), Failed backups, Guests with backup problems, Pending updates (all nodes), Storage *X* usage for shared storages | Backup problem, Updates available, Node offline |
 | **Node** | CPU %, IO wait %, Load 1 min, Memory %, Memory used\*, Swap %\*, Root disk %, Pending updates (+ package list), Last boot, PVE version, Storage *X* usage for local storages | Online, Updates available, Backup running, Backup job failed (last 24 h) |
-| **VM / container** | Status, CPU %, Memory %, Memory used\*, Disk usage %, IO pressure %, CPU pressure %\*, Memory pressure %\*, Disk read/write rate, Network in/out\*, Last boot\*, Backup status (ok / warning / failed / running / none), Last backup | Running, Backup problem |
+| **VM / container** | *Info:* IP address (+ every interface's addresses and MACs), Operating system (+ kernel, hostname), Node it runs on, vCPUs, Memory size, Disk size<br>*Stats:* Status, CPU %, Memory %, Memory used, Disk usage %, Swap % (containers), IO pressure %, CPU pressure %\*, Memory pressure %\*, Disk read/write rate, Network in/out rate, Network received/sent totals, Disk read/written totals\*, Last boot<br>*Backups:* Backup status (ok / warning / failed / running / none), Last backup | Running, Backup problem, Start at boot, Guest agent (VMs) |
+| **VM / container controls** (opt-in) | Buttons: Start, Shut down, Reboot, Stop (force); for VMs also Reset (force)\*, Pause\*, Resume\*<br>Switch: Power (on = start, off = graceful shutdown) | |
 
 \* disabled by default — enable in the entity settings.
+
+VM IP addresses and OS names come from the QEMU guest agent (install `qemu-guest-agent` in the VM and tick *QEMU Guest Agent* in its Options); without it you still get Proxmox's OS type, e.g. "Linux" or "Windows 11". Containers report their IPs directly (PVE 8.1+).
 
 New VMs/CTs/nodes/storages appear automatically. Destroyed guests go unavailable; delete their devices from the device page (the integration allows it once the guest no longer exists).
 
@@ -116,8 +119,85 @@ PBS tokens are always capped by their user's permissions, so the ACL has to be o
 | Backup history to scan | 8 days | Must cover your schedule |
 | Flag guests not in any backup job | on | Turn off if some guests are intentionally not backed up |
 | Per-guest pressure polling | on | One request per running guest per cycle |
+| Enable power controls | off | Adds the buttons and power switch; see [Power controls](#power-controls-optional) |
+| Protected guests | none | Comma-separated VMIDs that never get controls, e.g. the VM running Home Assistant |
 | PBS failed-task window | 24 h | |
 | PBS usage problem threshold | 90 % | |
+
+## Power controls (optional)
+
+Turn on **Enable power controls** in the integration's options (*Settings → Devices & services → Proxmox Monitor → Configure*). Every VM and container then gets:
+
+| Control | What Proxmox does |
+|---|---|
+| **Start** | Starts the guest (resumes a hibernated VM) |
+| **Shut down** | Asks the guest OS to shut down cleanly (ACPI for VMs, `poweroff` for containers). Proxmox waits 60 s (or the guest's own shutdown timeout); if the guest hasn't stopped by then the task fails and you get a notification |
+| **Reboot** | Clean reboot through the guest OS |
+| **Stop (force)** | Pulls the plug immediately, like holding the power button |
+| **Reset (force)**, **Pause**, **Resume** | VMs only, disabled by default |
+| **Power** switch | On = Start, off = Shut down. Handy for dashboards and automations |
+
+Buttons are only clickable when they make sense (Start when stopped, Shut down/Reboot/Stop when running). Failures (guest locked by a backup, VM refusing to shut down, missing permission) show up as an error in the UI, and long shutdowns that fail later raise a notification. HA-managed guests are handled by Proxmox's HA manager as usual.
+
+**Give the token permission.** The read-only setup above can't control guests. Add a role with only the power privilege:
+
+```bash
+pveum role add HAPower --privs VM.PowerMgmt
+pveum acl modify /vms --users hass@pve --roles HAPower          # all guests
+# or only some:  pveum acl modify /vms/105 --users hass@pve --roles HAPower
+```
+
+Don't use the built-in `PVEVMUser` role for this: it also allows console access, backups and writing files inside guests. If the token can't control some guests, their controls stay unavailable and a repair notice under *Settings → Repairs* lists them.
+
+**Protect guests you never want touched from HA**, at least the VM Home Assistant itself runs in: list their VMIDs under *Protected guests* and they get no controls at all. Turning controls off again removes all the buttons and switches.
+
+## Dashboard: one card per guest
+
+Replace `haos` with your guest's name as it appears in the entity IDs:
+
+```yaml
+type: vertical-stack
+cards:
+  - type: tile
+    entity: switch.haos_power        # or sensor.haos_status without controls
+    name: haos
+  - type: glance
+    columns: 4
+    entities:
+      - entity: sensor.haos_cpu_usage
+        name: CPU
+      - entity: sensor.haos_memory_usage
+        name: RAM
+      - entity: sensor.haos_disk_usage
+        name: Disk
+      - entity: sensor.haos_io_pressure
+        name: IO
+  - type: entities
+    entities:
+      - sensor.haos_ip_address
+      - sensor.haos_operating_system
+      - sensor.haos_node
+      - sensor.haos_last_boot
+      - sensor.haos_network_in
+      - sensor.haos_network_out
+      - sensor.haos_backup_status
+  - type: horizontal-stack       # remove if controls are off
+    cards:
+      - {type: button, entity: button.haos_start, show_state: false}
+      - {type: button, entity: button.haos_shut_down, show_state: false}
+      - {type: button, entity: button.haos_reboot, show_state: false}
+      - type: button
+        entity: button.haos_stop_force
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target: {entity_id: button.haos_stop_force}
+          confirmation:
+            text: Force-stop haos?
+```
+
+Every guest is also its own device (*Settings → Devices & services → Proxmox Monitor → devices*), which shows all of this without building a dashboard.
 
 ## Example automation
 
@@ -143,7 +223,7 @@ automation:
 
 - Package updates **inside** guests aren't visible through the Proxmox API (that would need an agent exec, which this integration deliberately never does).
 - Per-guest pressure needs PVE 9; on PVE 8 those entities aren't created.
-- The integration never writes, starts, stops or refreshes anything.
+- Without power controls enabled the integration only reads. With them on, the only things it ever changes are the power state of guests you didn't protect. It never refreshes APT lists, edits configs or touches backups.
 - The integration icon/logo are shipped in `custom_components/proxmox_monitor/brand/`, which Home Assistant reads from **2026.3** on. Older versions work fine but show a placeholder icon.
 
 ## Translations

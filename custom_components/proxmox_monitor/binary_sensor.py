@@ -11,6 +11,7 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -223,6 +224,26 @@ GUEST_BINARY: tuple[ProxmoxBinarySensorDescription, ...] = (
         is_on_fn=lambda s: s.get("backup_problem"),
         attr_fn=lambda s: {"reasons": s.get("backup_problem_reasons") or None},
         available_fn=lambda s, c: s.get("backup_problem") is not None,
+    ),
+)
+
+GUEST_BINARY = (
+    *GUEST_BINARY,
+    ProxmoxBinarySensorDescription(
+        key="start_at_boot",
+        translation_key="start_at_boot",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        is_on_fn=lambda s: s.get("onboot"),
+        available_fn=lambda s, c: s.get("onboot") is not None,
+    ),
+    ProxmoxBinarySensorDescription(
+        key="guest_agent",
+        translation_key="guest_agent",
+        device_class=BinarySensorDeviceClass.CONNECTIVITY,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        is_on_fn=lambda s: bool(s.get("agent_running")),
+        exists_fn=lambda s, c: s.get("type") == "qemu",
+        available_fn=lambda s, c: s.get("onboot") is not None,
     ),
 )
 

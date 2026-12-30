@@ -283,6 +283,86 @@ def register(aioclient_mock, *, updates_forbidden=True):
     )
     aioclient_mock.get(f"{BASE}/nodes/pve1/tasks/{UPID_BAD}/log", json=_log(LOG))
     aioclient_mock.get(f"{BASE}/nodes/pve1/tasks/{UPID_OK}/log", json=_log(OK_LOG))
+    register_guest_info(aioclient_mock)
+
+
+AGENT_OSINFO = {
+    "result": {
+        "id": "debian",
+        "pretty-name": "Debian GNU/Linux 12 (bookworm)",
+        "kernel-release": "6.1.0-28-amd64",
+    }
+}
+AGENT_NETWORK = {
+    "result": [
+        {
+            "name": "lo",
+            "hardware-address": "00:00:00:00:00:00",
+            "ip-addresses": [
+                {"ip-address": "127.0.0.1", "ip-address-type": "ipv4", "prefix": 8}
+            ],
+        },
+        {
+            "name": "docker0",
+            "hardware-address": "02:42:ac:11:00:01",
+            "ip-addresses": [
+                {"ip-address": "172.17.0.1", "ip-address-type": "ipv4", "prefix": 16}
+            ],
+        },
+        {
+            "name": "eth0",
+            "hardware-address": "bc:24:11:aa:bb:cc",
+            "ip-addresses": [
+                {
+                    "ip-address": "fe80::be24:11ff:feaa:bbcc",
+                    "ip-address-type": "ipv6",
+                    "prefix": 64,
+                },
+                {"ip-address": "192.168.1.50", "ip-address-type": "ipv4", "prefix": 24},
+            ],
+        },
+    ]
+}
+
+
+def register_guest_info(aioclient_mock, *, power=(100, 101, 102)):
+    """Mock config, agent/LXC network info and permissions for the guests."""
+    configs = {
+        ("qemu", 100): {"onboot": 1, "ostype": "l26", "agent": "1"},
+        ("lxc", 101): {"onboot": 1, "ostype": "debian", "hostname": "adguard"},
+        ("qemu", 102): {"ostype": "win11"},
+        ("lxc", 103): {"onboot": 0, "ostype": "ubuntu", "hostname": "casaos"},
+    }
+    for (typ, vmid), cfg in configs.items():
+        aioclient_mock.get(f"{BASE}/nodes/pve1/{typ}/{vmid}/config", json={"data": cfg})
+    aioclient_mock.get(
+        f"{BASE}/nodes/pve1/qemu/100/agent/get-osinfo", json={"data": AGENT_OSINFO}
+    )
+    aioclient_mock.get(
+        f"{BASE}/nodes/pve1/qemu/100/agent/network-get-interfaces",
+        json={"data": AGENT_NETWORK},
+    )
+    aioclient_mock.get(
+        f"{BASE}/nodes/pve1/lxc/101/interfaces",
+        json={
+            "data": [
+                {"name": "lo", "hwaddr": "00:00:00:00:00:00", "inet": "127.0.0.1/8"},
+                {
+                    "name": "eth0",
+                    "hwaddr": "bc:24:11:00:00:65",
+                    "inet": "192.168.1.53/24",
+                    "inet6": "fd00::53/64",
+                },
+            ]
+        },
+    )
+    aioclient_mock.get(f"{BASE}/nodes/pve1/lxc/103/interfaces", json={"data": []})
+    for vmid in (100, 101, 102, 103):
+        privs = {"VM.Audit": 1, **({"VM.PowerMgmt": 1} if vmid in power else {})}
+        aioclient_mock.get(
+            f"{BASE}/access/permissions?path=/vms/{vmid}",
+            json={"data": {f"/vms/{vmid}": privs}},
+        )
 
 
 async def test_pve_setup(hass: HomeAssistant, aioclient_mock) -> None:
